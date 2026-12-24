@@ -1,0 +1,20 @@
+{
+  "listen": "0.0.0.0:8443",
+  "database": "/state/remote.sqlite",
+  "database_key_file": "/identity/db.key",
+  "database_mib": 128,
+  "ca": "/identity/ca.pem",
+  "cert": "/identity/cert.pem",
+  "key": "/identity/key.pem",
+  "foreign": {
+    "ru_cert": "/identity/ru.pem",
+    "handlers": [
+      {
+        "operation": "light.histogram",
+        "version": 1,
+        "url": "http://127.0.0.1:9101/histogram",
+        "idempotent": true
+      }
+    ]
+  }
+}

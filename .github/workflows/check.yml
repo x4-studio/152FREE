@@ -1,0 +1,23 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Local two-gate demo
+        run: |
+          python3 demo/prepare.py
+          docker compose -f demo/compose.yaml build foreign
+          docker compose -f demo/compose.yaml up -d --no-build --wait
+          python3 demo/client.py
+      - if: always()
+        run: docker compose -f demo/compose.yaml down

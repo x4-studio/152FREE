@@ -1,0 +1,32 @@
+{
+  "listen": "172.29.153.2:8080",
+  "database": "/state/local.sqlite",
+  "database_key_file": "/identity/db.key",
+  "database_mib": 128,
+  "ca": "/identity/ca.pem",
+  "cert": "/identity/cert.pem",
+  "key": "/identity/key.pem",
+  "ru": {
+    "peer": "https://foreign:8443",
+    "applications": [
+      {
+        "name": "palette",
+        "token_file": "/identity/token",
+        "requests_per_minute": 120,
+        "operations": [{"operation": "light.histogram", "version": 1}]
+      }
+    ],
+    "policies": [
+      {
+        "operation": "light.histogram",
+        "version": 1,
+        "admission": "batch",
+        "allow_export": true,
+        "fields": {"level": "integer"},
+        "constraints": {"level": {"min": 0, "max": 255}},
+        "min_rows": 1,
+        "max_rows": 100000
+      }
+    ]
+  }
+}

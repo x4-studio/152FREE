@@ -1,0 +1,49 @@
+name: gate152-light
+services:
+  foreign:
+    build: ..
+    image: gate152:light
+    command: ["foreign", "/config.json"]
+    volumes:
+      - ./foreign.json:/config.json:ro
+      - ../.local/light/foreign:/identity:ro
+      - foreign-data:/state
+    networks: [tunnel]
+  handler:
+    image: python:3.13-slim
+    user: "10001:10001"
+    network_mode: service:foreign
+    command: ["python", "-B", "/handler.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 9101), 1).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - ./handler.py:/handler.py:ro
+  ru:
+    image: gate152:light
+    depends_on:
+      handler:
+        condition: service_healthy
+    command: ["ru", "/config.json"]
+    ports: ["127.0.0.1:18081:8080"]
+    volumes:
+      - ./ru.json:/config.json:ro
+      - ../.local/light/ru:/identity:ro
+      - ru-data:/state
+    networks:
+      tunnel: {}
+      local:
+        ipv4_address: 172.29.153.2
+        gw_priority: 1
+networks:
+  tunnel:
+    internal: true
+  local:
+    ipam:
+      config:
+        - subnet: 172.29.153.0/28
+volumes:
+  ru-data: {}
+  foreign-data: {}

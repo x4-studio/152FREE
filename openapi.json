@@ -1,0 +1,698 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "152FREE — локальный API RU",
+    "version": "0.1.0",
+    "description": "Интерфейс доверенных приложений. Область заданий определяется ключом приложения и получателем. Срок задаёт политика RU."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "variables": {
+        "port": {
+          "default": "18081",
+          "description": "Порт RU в demo/compose.yaml. Для своего стенда укажите свой порт."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/v1/jobs/{operation}/{version}": {
+      "post": {
+        "operationId": "submit",
+        "summary": "Передать один объект или поток NDJSON",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Operation"
+          },
+          {
+            "$ref": "#/components/parameters/Version"
+          },
+          {
+            "$ref": "#/components/parameters/Recipient"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          },
+          {
+            "$ref": "#/components/parameters/Retry"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "examples": [
+                  {
+                    "level": 96,
+                    "label": "local"
+                  }
+                ]
+              }
+            },
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string",
+                "description": "Один объект JSON на строку. До 64 КиБ на строку и 64 МиБ на запрос."
+              },
+              "example": "{\"level\":12}\n{\"level\":48}\n{\"level\":96}\n{\"level\":240}\n"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Submit200"
+          },
+          "202": {
+            "$ref": "#/components/responses/Submit202"
+          },
+          "400": {
+            "$ref": "#/components/responses/Submit400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Submit401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Submit403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Submit404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Submit409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Submit413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Submit429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Submit500"
+          },
+          "502": {
+            "$ref": "#/components/responses/Submit502"
+          },
+          "507": {
+            "description": "Достигнута квота базы или резерв свободного места",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{operation_id}": {
+      "get": {
+        "operationId": "status",
+        "summary": "Проверить задание и получить результат",
+        "parameters": [
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Recipient"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Готово",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Статус уточняется. Опросите GET с тем же получателем.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pending"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка аутентификации",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Задание неизвестно, истекло или принадлежит другому получателю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Заняты все слоты",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Ошибка обработки или некорректный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Failed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "Достигнута квота базы или резерв свободного места",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/source-jobs/{operation}/{version}": {
+      "post": {
+        "operationId": "submitSource",
+        "summary": "Прочитать настроенный в RU локальный источник NDJSON",
+        "description": "Только для операций с source. Пустой POST без тела и параметров запроса. Для повтора batch требуется тот же снимок разрешённых данных.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Operation"
+          },
+          {
+            "$ref": "#/components/parameters/Version"
+          },
+          {
+            "$ref": "#/components/parameters/Recipient"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          },
+          {
+            "$ref": "#/components/parameters/Retry"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Submit200"
+          },
+          "202": {
+            "$ref": "#/components/responses/Submit202"
+          },
+          "400": {
+            "$ref": "#/components/responses/Submit400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Submit401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Submit403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Submit404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Submit409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Submit413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Submit429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Submit500"
+          },
+          "502": {
+            "description": "Источник недоступен или вернул неполный поток, ошибка обработки либо некорректный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Failed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "Достигнута квота базы или резерв свободного места",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "security": [],
+        "summary": "Локальная готовность хранилища",
+        "responses": {
+          "200": {
+            "description": "Готово"
+          },
+          "507": {
+            "description": "Недостаточно места",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка базы",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "metrics",
+        "summary": "Счётчики RU для ключа с monitor",
+        "responses": {
+          "200": {
+            "description": "Метрики",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Превышен лимит",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "parameters": {
+      "Recipient": {
+        "name": "X-Recipient",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        }
+      },
+      "Key": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        }
+      },
+      "Operation": {
+        "name": "operation",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,80}$"
+        }
+      },
+      "Version": {
+        "name": "version",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        }
+      },
+      "Retry": {
+        "name": "X-Retry-Operation",
+        "in": "header",
+        "required": false,
+        "description": "Для возобновления batch с исходным ID, получателем, ключом и тем же разрешённым содержимым.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "schemas": {
+      "Success": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation_id",
+          "operation",
+          "version",
+          "status",
+          "result"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,80}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "status": {
+            "const": "ok"
+          },
+          "result": {}
+        }
+      },
+      "Pending": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation_id",
+          "operation",
+          "version",
+          "status"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,80}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "status": {
+            "const": "pending"
+          }
+        }
+      },
+      "Failed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation_id",
+          "operation",
+          "version",
+          "status"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,80}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "status": {
+            "enum": [
+              "error",
+              "interrupted"
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Duplicate": {
+        "type": "object",
+        "required": [
+          "error",
+          "operation_id"
+        ],
+        "properties": {
+          "error": {
+            "const": "duplicate"
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Submit200": {
+        "description": "Готово",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Success"
+            }
+          }
+        }
+      },
+      "Submit202": {
+        "description": "Статус уточняется. Опросите GET с тем же получателем.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Pending"
+            }
+          }
+        }
+      },
+      "Submit400": {
+        "description": "Некорректный запрос",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Submit401": {
+        "description": "Ошибка аутентификации",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Submit403": {
+        "description": "Политика отклонила отправку",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Submit404": {
+        "description": "Исходное задание повтора не найдено у получателя или истекло",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Submit409": {
+        "description": "Ключ уже занят получателем. Уточните статус исходного задания.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Duplicate"
+            }
+          }
+        }
+      },
+      "Submit413": {
+        "description": "Превышен лимит",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Submit429": {
+        "description": "Перегрузка или лимит приложения. Для batch используйте возвращённый operation_id при повторе.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Submit500": {
+        "description": "Внутренняя ошибка",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Submit502": {
+        "description": "Ошибка обработки или некорректный ответ",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Failed"
+                },
+                {
+                  "$ref": "#/components/schemas/Error"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
